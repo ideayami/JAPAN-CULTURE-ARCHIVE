@@ -110,9 +110,18 @@ function renderSearch(): void {
     }
     if (!list.children.length) list.append(el('p', '', '該当する文化分類がありません。'));
   };
-  search.addEventListener('input', draw);
-  draw();
-  page.append(search, list, sourceCards());
+  const sources = sourceCards();
+  const drawAll = () => {
+    draw();
+    const q = search.value.trim();
+    // 公式情報カードも検索語で絞り込む（該当なしのときは残さない）
+    for (const card of Array.from(sources.children) as HTMLElement[]) {
+      card.style.display = !q || (card.textContent ?? '').includes(q) ? '' : 'none';
+    }
+  };
+  search.addEventListener('input', drawAll);
+  drawAll();
+  page.append(search, list, sources);
   root.replaceChildren(page);
 }
 
