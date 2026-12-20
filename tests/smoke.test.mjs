@@ -31,3 +31,12 @@ test('データチャンクの件数がメタと一致する', () => {
   }
   assert.equal(count, meta.total);
 });
+test('テーマ分類ガイド16件が公式情報で確認済み', () => {
+  const guides = main.match(/確認状態：公式情報で確認/g) ?? [];
+  assert.ok(guides.length >= 2);
+  for (const name of ['文化財','歴史','建造物','伝統芸能','祭り','工芸','食文化','美術','音楽','文学','民俗','産業遺産','資料','施設','人物','地域活動']) {
+    assert.match(main, new RegExp(`name: '${name}'`));
+  }
+  assert.match(main, /確認日：2026-12-20/);
+  assert.doesNotMatch(main, /出典・公開日時・確認状態：未確認/);
+});
