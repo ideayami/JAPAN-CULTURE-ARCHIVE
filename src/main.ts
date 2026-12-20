@@ -15,6 +15,62 @@ const SOURCES = [
   { name: '国立国会図書館', url: 'https://www.ndl.go.jp/', note: '資料・デジタルアーカイブ（リンクのみ）' },
 ];
 
+
+// テーマ分類ガイド（公式情報で確認済み。確認日：2026-12-20）
+// 概要・確認した内容は各出典の公式ページで確認できた範囲だけを書き、
+// 許諾のない資料本文・画像は転載せず、公式リンクのみを掲載する。
+interface ThemeGuide { name: string; overview: string; confirmed: string; sourceName: string; sourceUrl: string; keyword: string }
+const BUNKA_TAIKEI = 'https://www.bunka.go.jp/seisaku/bunka_gyosei/shokan_horei/bunkazai/pdf/bunkazaihogo_taikei.pdf';
+const BUNKA_MUKEI = 'http://www.bunka.go.jp/seisaku/bunkazai/shokai/mukei/';
+const BUNKA_KIHONHO = 'https://www.bunka.go.jp/seisaku/bunka_gyosei/shokan_horei/kihon/geijutsu_shinko/kihonho_kaisei.html';
+const KUNISHITEI = 'https://kunishitei.bunka.go.jp/';
+const THEME_GUIDES: ThemeGuide[] = [
+  { name: '文化財', overview: '有形・無形・民俗・記念物・文化的景観・伝統的建造物群の6類型を文化財保護法が定め、重要なものを国が指定・選定・登録して保護します。', confirmed: '文化庁「文化財保護の体系」で、重要文化財・国宝、史跡・名勝・天然記念物、重要文化的景観、重要伝統的建造物群保存地区などの区分を確認しました。個別の指定内容は国指定文化財等データベースで確認できます。', sourceName: '文化庁「文化財保護の体系」', sourceUrl: BUNKA_TAIKEI, keyword: '国宝' },
+  { name: '歴史', overview: '遺跡・城跡・旧宅などの史跡や、歴史資料・古文書などを通じて地域の歩みを伝える分類です。', confirmed: '文化庁の体系では、貝塚・古墳・都城跡・城跡・旧宅等の遺跡は記念物に含まれ、重要なものが史跡、特に重要なものが特別史跡に指定されます。', sourceName: '文化庁「文化財保護の体系」', sourceUrl: BUNKA_TAIKEI, keyword: '史跡' },
+  { name: '建造物', overview: '寺社・城郭・民家・近代建築などの建造物と、宿場町・城下町・農漁村などの町並みを扱います。', confirmed: '重要な建造物は重要文化財、特に価値の高いものは国宝に指定され、保存・活用が特に必要なものは登録有形文化財に登録されます。町並みは市町村が保存地区を定め、価値が特に高い地区が重要伝統的建造物群保存地区に選定されます。', sourceName: '文化庁「文化財保護の体系」', sourceUrl: BUNKA_TAIKEI, keyword: '建造物' },
+  { name: '伝統芸能', overview: '雅楽・能楽・文楽・歌舞伎・組踊など、人間の「わざ」そのものとして受け継がれる芸能です。', confirmed: '文化庁は、演劇・音楽・工芸技術等のうち重要なものを重要無形文化財に指定し、高度に体現する保持者・保持団体を認定しています。国立劇場では能楽・文楽・歌舞伎等の後継者養成研修も行われています。', sourceName: '文化庁「無形文化財」', sourceUrl: BUNKA_MUKEI, keyword: '重要無形文化財' },
+  { name: '祭り', overview: '祭礼・年中行事など、地域の信仰や生活と結びついて継承される行事です。開催日・中止情報は古くなるため掲載せず、主催者・自治体の公式発表で確認してください。', confirmed: '衣食住・生業・信仰・年中行事等に関する風俗慣習は民俗文化財に含まれ、特に重要なものが重要無形民俗文化財に指定されます（例：京都祇園祭の山鉾行事、青森のねぶた、博多祇園山笠行事）。', sourceName: '文化庁「文化財保護の体系」', sourceUrl: BUNKA_TAIKEI, keyword: '重要無形民俗文化財' },
+  { name: '工芸', overview: '陶芸・染織・漆芸・金工・木竹工・人形・手漉和紙など、素材と技法を受け継ぐ工芸技術です。', confirmed: '文化庁は工芸技術のうち重要なものを重要無形文化財に指定し、高度に体得した保持者（いわゆる人間国宝を含む）や保持団体を認定して伝承を支援しています。', sourceName: '文化庁「無形文化財」', sourceUrl: BUNKA_MUKEI, keyword: '工芸' },
+  { name: '食文化', overview: '郷土料理・伝統食材・食事の作法など、地域の風土と年中行事に根ざした食の慣習です。', confirmed: '「和食；日本人の伝統的な食文化」は2013年12月にユネスコ無形文化遺産に登録されました。文化庁は食文化担当参事官を置き、継承・振興施策を進めています。', sourceName: '文化庁「食文化をめぐる状況等について」', sourceUrl: 'https://www.bunka.go.jp/seisaku/bunkashingikai/seisaku/18/wg/pdf/92508001_03.pdf', keyword: '食' },
+  { name: '美術', overview: '絵画・彫刻・工芸品・書跡などの美術工芸品と、美術館・ギャラリーでの展示を扱います。作品画像は権利確認が取れたもの以外掲載しません。', confirmed: '文化芸術基本法第8条は、美術を含む芸術の展示等への支援や、制作等に係る物品の保存への支援を国の施策として定めています。有形文化財の美術工芸品は重要文化財・国宝の指定対象です。', sourceName: '文化庁「文化芸術基本法」', sourceUrl: BUNKA_KIHONHO, keyword: '美術館' },
+  { name: '音楽', overview: '雅楽・邦楽などの伝統音楽から、地域に伝わる民俗芸能の音楽までを扱います。', confirmed: '無形文化財には音楽が含まれ、重要なものは重要無形文化財に指定されます。文化芸術基本法第8条でも音楽は振興対象の芸術として明記されています。', sourceName: '文化庁「無形文化財」', sourceUrl: BUNKA_MUKEI, keyword: '音楽' },
+  { name: '文学', overview: '典籍・古文書などの書跡資料と、文学作品・作家ゆかりの地を扱います。本文の転載は著作権の確認が取れた資料に限ります。', confirmed: '文化芸術基本法第8条は文学を振興対象の芸術として明記しています。書跡・典籍・古文書は有形文化財（美術工芸品）として重要文化財・国宝の指定対象です。', sourceName: '文化庁「文化芸術基本法」', sourceUrl: BUNKA_KIHONHO, keyword: '文学' },
+  { name: '民俗', overview: '衣食住・生業・信仰・年中行事に関する風俗慣習、民俗芸能、民俗技術と、それに用いられる衣服・器具・家屋等です。', confirmed: '特に重要な有形のものは重要有形民俗文化財、無形のものは重要無形民俗文化財に指定されます。記録作成等の措置を講ずべき無形の民俗文化財として選択されるものもあります。', sourceName: '文化庁「文化財保護の体系」', sourceUrl: BUNKA_TAIKEI, keyword: '民俗' },
+  { name: '産業遺産', overview: '製鉄・造船・紡績・鉱山・鉄道など、日本の近代化を支えた産業の施設・設備・資料です。', confirmed: '経済産業省は2007年に「近代化産業遺産群33」、2009年に「続33」を認定し、産業史・地域史のストーリーとして関連遺産をまとめました。山形県など自治体が認定内容を公式に紹介しています。', sourceName: '山形県「近代化産業遺産群 続33」', sourceUrl: 'https://www500.pref.yamagata.jp/110001/sangyo/sangyoushinkou/him_top/him_storycat.html', keyword: '産業遺産' },
+  { name: '資料', overview: '図書・古典籍・古文書・写真などの資料と、そのデジタルアーカイブを扱います。許諾がない資料は説明情報と公式閲覧先へのリンクのみ掲載します。', confirmed: '国立国会図書館デジタルコレクションでは、著作権保護期間満了が確認できた資料等がインターネット公開され、公開範囲・転載に関する情報が資料ごとに表示されます。', sourceName: '国立国会図書館デジタルコレクション', sourceUrl: 'https://dl.ndl.go.jp/', keyword: '資料館' },
+  { name: '施設', overview: '博物館・資料館・美術館・ギャラリーなど、文化資源を収集・保管・展示する施設です。営業時間・料金は古くなるため掲載せず、施設公式サイトで確認してください。', confirmed: '博物館法では、登録を受けた施設が法律上の「博物館」と定義され、登録は都道府県・指定都市の教育委員会が行います。2022年改正で設置者要件が見直され、年間150日以上の開館などが要件です。', sourceName: '文化庁 博物館総合サイト「博物館法とは」', sourceUrl: 'https://museum.bunka.go.jp/museum/act/', keyword: '博物館' },
+  { name: '人物', overview: '重要無形文化財の保持者（いわゆる人間国宝）や、文化財の保存技術を担う人々を扱います。個人情報・肖像権に配慮し、公式に公表された範囲のみ掲載します。', confirmed: '文化庁は重要無形文化財の保持者・保持団体を各個認定・総合認定・保持団体認定の3方式で認定し、各個認定の保持者には特別助成金が交付されます。文化財の保存に必要な技術は選定保存技術として選定されます。', sourceName: '文化庁「無形文化財」', sourceUrl: BUNKA_MUKEI, keyword: '選定保存技術' },
+  { name: '地域活動', overview: '日本遺産のストーリーづくりや、自治体・地域団体による文化財の保存・活用の取組です。一般投稿と公式情報を区別して表示します。', confirmed: '文化庁は、地域の歴史的魅力や特色を通じて日本の文化・伝統を語るストーリーを「日本遺産」に認定し、構成文化財群の総合的な活用を支援しています。文化芸術基本法は地方公共団体が地域特性に応じた施策を推進することも定めています。', sourceName: '文化庁「日本遺産」パンフレット', sourceUrl: 'https://www.bunka.go.jp/seisaku/bunkazai/nihon_isan/pdf/nihon_isan_pamphlet_2019.pdf', keyword: '日本遺産' },
+];
+
+// 実データ分類（出典側の指定区分・施設種別）への説明。
+// 区分名そのものと文化庁の保護体系で確認できる制度説明だけを書き、
+// 個別件の指定理由などは公式詳細ページへのリンクで確認する形にする。
+function categoryGuide(name: string): string {
+  if (name.includes('博物館') || name.includes('資料館')) return '博物館・資料館等の施設（OpenStreetMap由来）。博物館法上の登録博物館かどうかは都道府県・指定都市教育委員会の登録で決まるため、施設ごとの公式サイトで確認してください。';
+  if (name.includes('美術館') || name.includes('ギャラリー')) return '美術館・ギャラリー等の展示施設（OpenStreetMap由来）。開館時間・料金・展示内容は古くなるため掲載せず、施設公式サイトで確認してください。';
+  if (name === '国宝' || name.includes('日本国宝')) return '有形文化財のうち、世界文化の見地から特に価値の高いものとして国が指定した区分です。個別の指定内容は文化庁 国指定文化財等データベースで確認できます。';
+  if (name.includes('重要文化財')) return '有形文化財（建造物・美術工芸品）のうち重要なものとして国が指定した区分です（国宝を含む場合があります）。';
+  if (name.includes('特別史跡') || name.includes('特別名勝') || name.includes('特別天然記念物')) return '史跡・名勝・天然記念物のうち特に重要なものとして国が指定した区分です。脆弱な文化財の詳細位置（座標・番地）は掲載していません。';
+  if (name.includes('史跡')) return '貝塚・古墳・都城跡・城跡・旧宅等の遺跡で、歴史上・学術上価値の高いものとして指定された区分です。';
+  if (name.includes('名勝')) return '庭園・橋梁・峡谷・海浜・山岳等の名勝地で、芸術上・観賞上価値の高いものとして指定された区分です。';
+  if (name.includes('天然記念物')) return '動物・植物・地質鉱物等で、学術上価値の高いものとして指定された区分です。希少種の詳細な生息位置は掲載していません。';
+  if (name.includes('重要無形民俗文化財')) return '風俗慣習・民俗芸能・民俗技術のうち特に重要なものとして国が指定した区分です。祭礼・年中行事等を含みます。';
+  if (name.includes('重要有形民俗文化財') || name.includes('有形民俗文化財')) return '民俗文化財に用いられる衣服・器具・家具等のうち重要なものとして指定・登録された区分です。';
+  if (name.includes('重要無形文化財')) return '演劇・音楽・工芸技術等のうち重要なものとして国が指定し、保持者・保持団体を認定する区分です。';
+  if (name.includes('無形')) return '無形の文化財・民俗文化財に関する登録・選択等の区分です。記録作成等の措置を講ずべきものとして選択されたものを含みます。';
+  if (name.includes('伝統的建造物群')) return '周囲の環境と一体を成して歴史的風致を形成する伝統的な建造物群の保存地区で、価値が特に高いものとして国が選定した区分です。';
+  if (name.includes('文化的景観')) return '地域の生活・生業と風土により形成された景観地（棚田・里山・用水路等）のうち特に重要なものとして国が選定した区分です。';
+  if (name.includes('選定保存技術')) return '文化財の保存に必要な材料製作・修理・修復等の技術で、保存の措置を講ずる必要があるものとして国が選定した区分です。';
+  if (name.includes('登録')) return '保存と活用のための措置が特に必要なものとして、文化財登録原簿等に登録された区分です。指定とは別の緩やかな保護制度です。';
+  if (name.includes('世界遺産') || name.includes('暫定世界遺産')) return 'ユネスコ世界遺産一覧表への記載・暫定一覧表等に関する区分です。構成資産はその一部を成す文化財等を指します。';
+  if (name.includes('日本遺産')) return '文化庁が認定した、地域の歴史的魅力や特色を通じて日本の文化・伝統を語るストーリーに関する区分です。';
+  if (name.includes('産業遺産') || name.includes('土木遺産') || name.includes('機械遺産') || name.includes('鉄道記念物') || name.includes('かんがい施設遺産') || name.includes('林業遺産')) return '産業・土木・鉄道等の近代化を支えた施設・設備に関する認定・選奨等の区分です。認定主体は区分ごとに異なります。';
+  if (name.includes('都道府県指定') || name.includes('県指定') || name.includes('府指定') || name.includes('道指定') || name.includes('東京都指定') || name.includes('景観形成重要建造物')) return '都道府県が条例等に基づき指定・選定した文化財等の区分です。指定内容の公式確認先は各都道府県の文化財担当窓口です。';
+  if (name.includes('市町村指定') || name.includes('市指定') || name.includes('町指定') || name.includes('村指定') || name.includes('認定歴史的建造物') || name.includes('指定文化財') || name.includes('選定歴史的建造物')) return '市町村等が条例等に基づき指定・認定した文化財・歴史的建造物等の区分です。指定内容の公式確認先は各市町村の文化財担当窓口です。';
+  return '出典側の指定区分・選定名称をそのまま表示しています。文化財保護の体系（指定・登録・選定の区分）は文化庁の公式資料で確認でき、個別件の内容は名称リンク先の公式詳細ページ等で確認してください。';
+}
+
 // 実データ: [名称, 分類index, 都道府県index(-1=未確認), 所在地, 補足(種別・時代・指定日等), リンク, 出典index]
 type CultureRecord = [string, number, number, string, string, string, number];
 interface CultureMeta {
@@ -330,7 +386,27 @@ function renderSearch(): void {
 
 function renderCategories(): void {
   const page = el('section', '');
-  page.append(el('h1', '', '文化分類一覧（実データ件数）'), notice(), attribution());
+  page.append(el('h1', '', '文化分類一覧（公式情報で確認済みガイド＋実データ件数）'), notice(), attribution());
+  page.append(el('h2', '', 'テーマ分類ガイド（16分類）'),
+    el('p', 'meta', '各カードの概要と「確認した内容」は、出典に挙げた公式ページで確認できた範囲だけを書いています。確認日：2026-12-20。確認状態：公式情報で確認。'));
+  const themeGrid = el('div', 'card-grid');
+  for (const guide of THEME_GUIDES) {
+    const card = el('article', 'card');
+    const official = el('a', 'button secondary', '出典の公式ページを開く');
+    official.href = guide.sourceUrl; official.target = '_blank'; official.rel = 'noopener noreferrer';
+    const searchLink = el('a', 'button secondary', '関連する実データを検索');
+    searchLink.href = `#/search?q=${encodeURIComponent(guide.keyword)}`;
+    card.append(
+      el('h3', '', guide.name),
+      el('p', '', `概要：${guide.overview}`),
+      el('p', '', `確認した内容：${guide.confirmed}`),
+      el('p', 'meta', `出典：${guide.sourceName}／確認日：2026-12-20／確認状態：公式情報で確認`),
+      official, searchLink,
+    );
+    themeGrid.append(card);
+  }
+  page.append(themeGrid);
+  page.append(el('h2', '', '実データ分類（出典側の指定区分・施設種別）'));
   const status = el('p', 'meta', '実データを読み込み中…');
   page.append(status);
   root.replaceChildren(page);
@@ -344,12 +420,20 @@ function renderCategories(): void {
       const card = el('article', 'card');
       const link = el('a', 'button secondary', 'この分類を検索');
       link.href = `#/search?cat=${encodeURIComponent(name)}`;
-      card.append(el('h3', '', name), el('p', '', `${count.toLocaleString('ja-JP')}件`), link);
+      const official = el('a', 'button secondary', '文化庁の公式資料を開く');
+      official.href = BUNKA_TAIKEI; official.target = '_blank'; official.rel = 'noopener noreferrer';
+      card.append(
+        el('h3', '', name),
+        el('p', '', `実データ ${count.toLocaleString('ja-JP')}件`),
+        el('p', '', `概要：${categoryGuide(name)}`),
+        el('p', 'meta', '出典：文化庁「文化財保護の体系」ほか各出典（実データの出典は検索結果に表示）／確認日：2026-12-20／確認状態：公式情報で確認'),
+        link, official,
+      );
       grid.append(card);
     });
     status.remove();
-    page.append(grid, el('p', 'meta', `分類は出典側の指定区分・施設種別をそのまま使っています。テーマ分類（${CATEGORIES.join('、')}）での横断整理は今後の課題です。`));
-  }).catch(() => { status.textContent = '実データの読み込みに失敗しました（未取得）。'; });
+    page.append(grid, el('p', 'meta', `実データ分類は出典側の指定区分・施設種別をそのまま使っています。テーマ分類（${CATEGORIES.join('、')}）は上のガイドで横断的に案内し、関連キーワードで実データを検索できます。個別件の指定理由・公開条件は名称リンク先の公式詳細ページで確認してください。`));
+  }).catch(() => { status.textContent = '実データの読み込みに失敗しました（未取得）。テーマ分類ガイドは上部に表示されています。'; });
 }
 
 function renderBookmarks(): void {
