@@ -49,3 +49,11 @@ test('日替わり紹介・並び替え・ブックマーク保存・ランキ�
   assert.match(main, /実データ件数順ランキング/);
   assert.doesNotMatch(main, /未取得の分類（国宝/);
 });
+
+test('祭り・まつり404件と出典付きCSV保存がある', () => {
+  assert.ok(meta.categories.includes('祭り・まつり'));
+  assert.equal(meta.total, 50862);
+  assert.match(main, /祭り・まつり404件を2026-12-21に追加取得/);
+  assert.match(main, /絞り込み結果をCSVで保存（出典付き）/);
+  assert.match(main, /開催日・中止情報・座標・画像は掲載していません/);
+});

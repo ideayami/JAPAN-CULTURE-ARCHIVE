@@ -5,7 +5,7 @@ if (!app) throw new Error('#app が見つかりません');
 
 const PREFECTURES = ['北海道','青森県','岩手県','宮城県','秋田県','山形県','福島県','茨城県','栃木県','群馬県','埼玉県','千葉県','東京都','神奈川県','新潟県','富山県','石川県','福井県','山梨県','長野県','岐阜県','静岡県','愛知県','三重県','滋賀県','京都府','大阪府','兵庫県','奈良県','和歌山県','鳥取県','島根県','岡山県','広島県','山口県','徳島県','香川県','愛媛県','高知県','福岡県','佐賀県','長崎県','熊本県','大分県','宮崎県','鹿児島県','沖縄県'];
 const CATEGORIES = ['文化財','歴史','建造物','伝統芸能','祭り','工芸','食文化','美術','音楽','文学','民俗','産業遺産','資料','施設','人物','地域活動'];
-const DATA_DATE = '2026-12-20';
+const DATA_DATE = '2026-12-20（祭り・まつり404件を2026-12-21に追加取得）';
 
 const SOURCES = [
   { name: '文化庁 国指定文化財等データベース', url: 'https://kunishitei.bunka.go.jp/', note: '国が指定・登録・選定した文化財等の公式データベース。文字情報は出典を記載の上、自由に利用できると利用規約に明記されています（画像は個別許諾が必要なため掲載していません）。' },
@@ -29,7 +29,7 @@ const THEME_GUIDES: ThemeGuide[] = [
   { name: '歴史', overview: '遺跡・城跡・旧宅などの史跡や、歴史資料・古文書などを通じて地域の歩みを伝える分類です。', confirmed: '文化庁の体系では、貝塚・古墳・都城跡・城跡・旧宅等の遺跡は記念物に含まれ、重要なものが史跡、特に重要なものが特別史跡に指定されます。', sourceName: '文化庁「文化財保護の体系」', sourceUrl: BUNKA_TAIKEI, keyword: '史跡' },
   { name: '建造物', overview: '寺社・城郭・民家・近代建築などの建造物と、宿場町・城下町・農漁村などの町並みを扱います。', confirmed: '重要な建造物は重要文化財、特に価値の高いものは国宝に指定され、保存・活用が特に必要なものは登録有形文化財に登録されます。町並みは市町村が保存地区を定め、価値が特に高い地区が重要伝統的建造物群保存地区に選定されます。', sourceName: '文化庁「文化財保護の体系」', sourceUrl: BUNKA_TAIKEI, keyword: '建造物' },
   { name: '伝統芸能', overview: '雅楽・能楽・文楽・歌舞伎・組踊など、人間の「わざ」そのものとして受け継がれる芸能です。', confirmed: '文化庁は、演劇・音楽・工芸技術等のうち重要なものを重要無形文化財に指定し、高度に体現する保持者・保持団体を認定しています。国立劇場では能楽・文楽・歌舞伎等の後継者養成研修も行われています。', sourceName: '文化庁「無形文化財」', sourceUrl: BUNKA_MUKEI, keyword: '重要無形文化財' },
-  { name: '祭り', overview: '祭礼・年中行事など、地域の信仰や生活と結びついて継承される行事です。開催日・中止情報は古くなるため掲載せず、主催者・自治体の公式発表で確認してください。', confirmed: '衣食住・生業・信仰・年中行事等に関する風俗慣習は民俗文化財に含まれ、特に重要なものが重要無形民俗文化財に指定されます（例：京都祇園祭の山鉾行事、青森のねぶた、博多祇園山笠行事）。', sourceName: '文化庁「文化財保護の体系」', sourceUrl: BUNKA_TAIKEI, keyword: '重要無形民俗文化財' },
+  { name: '祭り', overview: '祭礼・年中行事など、地域の信仰や生活と結びついて継承される行事です。開催日・中止情報は古くなるため掲載せず、主催者・自治体の公式発表で確認してください。', confirmed: '衣食住・生業・信仰・年中行事等に関する風俗慣習は民俗文化財に含まれ、特に重要なものが重要無形民俗文化財に指定されます（例：京都祇園祭の山鉾行事、青森のねぶた、博多祇園山笠行事）。', sourceName: '文化庁「文化財保護の体系」', sourceUrl: BUNKA_TAIKEI, keyword: '祭り・まつり' },
   { name: '工芸', overview: '陶芸・染織・漆芸・金工・木竹工・人形・手漉和紙など、素材と技法を受け継ぐ工芸技術です。', confirmed: '文化庁は工芸技術のうち重要なものを重要無形文化財に指定し、高度に体得した保持者（いわゆる人間国宝を含む）や保持団体を認定して伝承を支援しています。', sourceName: '文化庁「無形文化財」', sourceUrl: BUNKA_MUKEI, keyword: '工芸' },
   { name: '食文化', overview: '郷土料理・伝統食材・食事の作法など、地域の風土と年中行事に根ざした食の慣習です。', confirmed: '「和食；日本人の伝統的な食文化」は2013年12月にユネスコ無形文化遺産に登録されました。文化庁は食文化担当参事官を置き、継承・振興施策を進めています。', sourceName: '文化庁「食文化をめぐる状況等について」', sourceUrl: 'https://www.bunka.go.jp/seisaku/bunkashingikai/seisaku/18/wg/pdf/92508001_03.pdf', keyword: '食' },
   { name: '美術', overview: '絵画・彫刻・工芸品・書跡などの美術工芸品と、美術館・ギャラリーでの展示を扱います。作品画像は権利確認が取れたもの以外掲載しません。', confirmed: '文化芸術基本法第8条は、美術を含む芸術の展示等への支援や、制作等に係る物品の保存への支援を国の施策として定めています。有形文化財の美術工芸品は重要文化財・国宝の指定対象です。', sourceName: '文化庁「文化芸術基本法」', sourceUrl: BUNKA_KIHONHO, keyword: '美術館' },
@@ -47,6 +47,7 @@ const THEME_GUIDES: ThemeGuide[] = [
 // 区分名そのものと文化庁の保護体系で確認できる制度説明だけを書き、
 // 個別件の指定理由などは公式詳細ページへのリンクで確認する形にする。
 function categoryGuide(name: string): string {
+  if (name === '祭り・まつり') return 'Wikidata（CC0）で「まつり」に分類され、日本国内にある項目です。開催日・中止・会場の詳細は古くなるため掲載せず、主催者・自治体の公式発表で確認してください。都道府県・開催地が判定できないものは「未確認」と表示しています。';
   if (name.includes('博物館') || name.includes('資料館')) return '博物館・資料館等の施設（OpenStreetMap由来）。博物館法上の登録博物館かどうかは都道府県・指定都市教育委員会の登録で決まるため、施設ごとの公式サイトで確認してください。';
   if (name.includes('美術館') || name.includes('ギャラリー')) return '美術館・ギャラリー等の展示施設（OpenStreetMap由来）。開館時間・料金・展示内容は古くなるため掲載せず、施設公式サイトで確認してください。';
   if (name === '国宝' || name.includes('日本国宝')) return '有形文化財のうち、世界文化の見地から特に価値の高いものとして国が指定した区分です。個別の指定内容は文化庁 国指定文化財等データベースで確認できます。';
@@ -309,7 +310,9 @@ function renderSearch(): void {
       opt.value = value;
       sortSelect.append(opt);
     }
-    filters.append(search, sourceSelect, categorySelect, prefSelect, sortSelect);
+    const csvBtn = el('button', 'button secondary', '絞り込み結果をCSVで保存（出典付き）');
+    csvBtn.type = 'button';
+    filters.append(search, sourceSelect, categorySelect, prefSelect, sortSelect, csvBtn);
 
     const resultInfo = el('p', 'meta', '');
     const tableWrap = el('div', 'table-wrap');
@@ -416,6 +419,20 @@ function renderSearch(): void {
       draw();
     };
 
+    csvBtn.addEventListener('click', () => {
+      const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+      const lines = [['名称', '分類', '都道府県', '所在地', '補足', 'リンク', '出典', '取得日'].join(',')];
+      for (const rec of filtered) {
+        lines.push([rec[0], meta.categories[rec[1]] ?? '未確認', rec[2] >= 0 ? (PREFECTURES[rec[2]] ?? '未確認') : '未確認', rec[3] || '未確認', rec[4], rec[5], meta.sources[rec[6]] ?? '未確認', DATA_DATE].map(esc).join(','));
+      }
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'japan-culture-archive.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
     search.addEventListener('input', apply);
     sourceSelect.addEventListener('change', apply);
     categorySelect.addEventListener('change', apply);
@@ -573,6 +590,7 @@ function renderSources(): void {
   detail.append(
     el('h3', '', `取得済み実データ（取得日：${DATA_DATE}）`),
     el('p', '', '文化庁 国指定文化財等データベース 公式CSV出力：36,039件。取得した全19分類は、国宝・重要文化財（建造物）、国宝・重要文化財（美術工芸品）、登録有形文化財（建造物）、登録有形文化財（美術工芸品）、史跡名勝天然記念物、世界遺産、重要伝統的建造物群保存地区、重要有形民俗文化財、登録有形民俗文化財、重要無形民俗文化財、登録無形民俗文化財、記録作成等の措置を講ずべき無形の民俗文化財、重要無形文化財、登録無形文化財、記録作成等の措置を講ずべき無形文化財、選定保存技術、登録記念物、重要文化的景観、登録美術品です。名称・分類・種別・時代・指定年月日・都道府県・所在地（市区町村程度まで）・保管施設・公式詳細ページへのリンクのみを掲載し、所有者名・管理者名・座標・画像は掲載していません。利用条件：文字情報は出典を記載の上、自由に利用可（同データベース利用規約）。'),
+    el('p', '', 'Wikidata（CC0）追加取得（2026-12-21）：「まつり」に分類され日本国内にある404件を分類「祭り・まつり」として追加しました。名称・開催地（市区町村程度まで）・都道府県・説明ページへのリンクのみを掲載し、開催日・中止情報・座標・画像は掲載していません。都道府県・開催地が判定できないものは「未確認」と表示し、推測で埋めていません。'),
     el('p', '', 'Wikidata（CC0）：7,307件。日本国内で文化財指定等（heritage designation）を持つ項目に加え、図書館813件・劇場・ホール506件の名称・所在地・公式サイト等を取得しました。国宝・重要文化財・史跡・名勝・天然記念物・登録有形文化財・世界遺産構成資産などを含みます。座標は都道府県判定にのみ使い、掲載していません。'),
     el('p', '', 'OpenStreetMap（© OpenStreetMap contributors、ODbL）：7,112件。全国の博物館・資料館・美術館・ギャラリー（tourism=museum / gallery、名称あり）の名称・分野・運営者・市区町村・公式サイト等を取得しました。元データの時刻は2026-12-20T07:32:43Zです。都道府県判定にNatural Earth（パブリックドメイン）の境界データを使い、座標は掲載していません。'),
     el('h3', '', '未取得・未確認の範囲'),
