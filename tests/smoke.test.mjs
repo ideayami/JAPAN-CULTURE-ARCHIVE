@@ -40,3 +40,12 @@ test('テーマ分類ガイド16件が公式情報で確認済み', () => {
   assert.match(main, /確認日：2026-12-20/);
   assert.doesNotMatch(main, /出典・公開日時・確認状態：未確認/);
 });
+
+test('日替わり紹介・並び替え・ブックマーク保存・ランキングがある', () => {
+  assert.match(main, /今日の文化資源（日替わり/);
+  assert.match(main, /おすすめ順位ではありません/);
+  assert.match(main, /並び替え：名称順/);
+  assert.match(main, /保存済み（このブラウザ内）/);
+  assert.match(main, /実データ件数順ランキング/);
+  assert.doesNotMatch(main, /未取得の分類（国宝/);
+});

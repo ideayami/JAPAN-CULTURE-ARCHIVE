@@ -180,11 +180,32 @@ function renderHome(): void {
   page.append(el('h1', '', '日本の文化と記憶を、次世代へ'), notice());
   const stats = el('div', 'card-grid');
   stats.append(statCard('読み込み中', '実データ件数'));
-  page.append(stats, attribution());
-  void loadData().then(({ meta }) => {
+  const daily = el('div', 'card notice');
+  daily.append(el('h3', '', '今日の文化資源（日替わり）'), el('p', 'meta', '実データを読み込み中…'));
+  page.append(stats, daily, attribution());
+  void loadData().then(({ meta, records }) => {
+    // 日付から決定的に選ぶ（おすすめ順位ではなく、実データからの日替わり紹介）
+    const today = new Date().toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' });
+    let seed = 0;
+    for (const ch of today) seed = (seed * 31 + ch.codePointAt(0)!) >>> 0;
+    const rec = records[seed % records.length];
+    if (rec) {
+      const name = rec[0].split('\n')[0] ?? rec[0];
+      const link = el('a', 'button secondary', '公式詳細ページ・公式サイトを開く');
+      link.href = rec[5] || '#/search';
+      if (rec[5]) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+      const searchLink = el('a', 'button secondary', '検索で探す');
+      searchLink.href = `#/search?q=${encodeURIComponent(name)}`;
+      daily.replaceChildren(
+        el('h3', '', `今日の文化資源（日替わり・${today}）`),
+        el('p', '', name),
+        el('p', 'meta', `分類：${meta.categories[rec[1]] ?? '未確認'}／都道府県：${rec[2] >= 0 ? (PREFECTURES[rec[2]] ?? '未確認') : '未確認'}／出典：${meta.sources[rec[6]] ?? '未確認'}。日付から機械的に選んだ紹介で、おすすめ順位ではありません。詳細は公式ページで確認してください。`),
+        link, searchLink,
+      );
+    }
     stats.replaceChildren(
       statCard(meta.total.toLocaleString('ja-JP'), `実データ総件数（${DATA_DATE}取得）`),
-      statCard((meta.sourceCounts[0] ?? 0).toLocaleString('ja-JP'), '文化庁 公式CSV（14分類）'),
+      statCard((meta.sourceCounts[0] ?? 0).toLocaleString('ja-JP'), '文化庁 公式CSV（全19分類）'),
       statCard((meta.sourceCounts[1] ?? 0).toLocaleString('ja-JP'), 'Wikidata 文化財指定等（CC0）'),
       statCard((meta.sourceCounts[2] ?? 0).toLocaleString('ja-JP'), 'OpenStreetMap 博物館・美術館等（ODbL）'),
     );
@@ -281,14 +302,21 @@ function renderSearch(): void {
       const idx = PREFECTURES.indexOf(prefParam);
       if (idx >= 0) prefSelect.value = String(idx);
     }
-    filters.append(search, sourceSelect, categorySelect, prefSelect);
+    const sortSelect = el('select', 'input');
+    sortSelect.setAttribute('aria-label', '並び替え');
+    for (const [value, label] of [['', '並び替え：出典順（既定）'], ['name', '並び替え：名称順'], ['pref', '並び替え：都道府県順'], ['cat', '並び替え：分類順']] as Array<[string, string]>) {
+      const opt = el('option', '', label);
+      opt.value = value;
+      sortSelect.append(opt);
+    }
+    filters.append(search, sourceSelect, categorySelect, prefSelect, sortSelect);
 
     const resultInfo = el('p', 'meta', '');
     const tableWrap = el('div', 'table-wrap');
     const table = el('table', 'data-table');
     const thead = el('thead');
     const headRow = el('tr');
-    for (const label of ['名称', '分類', '都道府県', '所在地・種別・時代・指定日など', '出典']) {
+    for (const label of ['名称', '分類', '都道府県', '所在地・種別・時代・指定日など', '出典', '保存']) {
       headRow.append(el('th', '', label));
     }
     thead.append(headRow);
@@ -328,19 +356,35 @@ function renderSearch(): void {
           nameCell.textContent = rec[0];
         }
         const detail = [rec[3], rec[4]].filter(Boolean).join('／');
+        const saveCell = el('td');
+        const saveBtn = el('button', 'button secondary', 'ブックマーク');
+        saveBtn.type = 'button';
+        saveBtn.addEventListener('click', () => {
+          const key = 'japan-culture-archive:bookmarks';
+          const items = loadBookmarks();
+          const title = rec[0].split('\n')[0] ?? rec[0];
+          if (!items.some((x) => x.title === title)) {
+            items.unshift({ title, category: meta.categories[rec[1]] ?? '未確認', note: rec[5] });
+            localStorage.setItem(key, JSON.stringify(items));
+          }
+          saveBtn.textContent = '保存済み（このブラウザ内）';
+          saveBtn.disabled = true;
+        });
+        saveCell.append(saveBtn);
         row.append(
           nameCell,
           el('td', '', meta.categories[rec[1]] ?? '未確認'),
           el('td', '', rec[2] >= 0 ? (PREFECTURES[rec[2]] ?? '未確認') : '未確認'),
           el('td', '', detail || '未確認'),
           el('td', '', meta.sources[rec[6]] ?? '未確認'),
+          saveCell,
         );
         tbody.append(row);
       }
       if (!filtered.length) {
         const row = el('tr');
         const cell = el('td', '', '該当する文化資源がありません。検索条件を変えてください。');
-        cell.colSpan = 5;
+        cell.colSpan = 6;
         row.append(cell);
         tbody.append(row);
       }
@@ -364,6 +408,10 @@ function renderSearch(): void {
         }
         return true;
       });
+      const sort = sortSelect.value;
+      if (sort === 'name') filtered = [...filtered].sort((a, b) => a[0].localeCompare(b[0], 'ja'));
+      else if (sort === 'pref') filtered = [...filtered].sort((a, b) => (a[2] < 0 ? 99 : a[2]) - (b[2] < 0 ? 99 : b[2]) || a[0].localeCompare(b[0], 'ja'));
+      else if (sort === 'cat') filtered = [...filtered].sort((a, b) => (meta.categories[a[1]] ?? '').localeCompare(meta.categories[b[1]] ?? '', 'ja') || a[0].localeCompare(b[0], 'ja'));
       pageNo = 0;
       draw();
     };
@@ -372,12 +420,13 @@ function renderSearch(): void {
     sourceSelect.addEventListener('change', apply);
     categorySelect.addEventListener('change', apply);
     prefSelect.addEventListener('change', apply);
+    sortSelect.addEventListener('change', apply);
     prev.addEventListener('click', () => { pageNo -= 1; draw(); });
     next.addEventListener('click', () => { pageNo += 1; draw(); });
 
     status.remove();
     page.append(filters, resultInfo, tableWrap, pager,
-      el('p', 'meta', '名称のリンクは公式詳細ページ・公式サイト等への外部リンクです。営業時間・料金・開催日は古くなるため掲載していません。公式情報で確認してください。未取得の分類（国宝・重要文化財（建造物／美術工芸品）の公式CSV全件など）はデータソースページに明記しています。'));
+      el('p', 'meta', '名称のリンクは公式詳細ページ・公式サイト等への外部リンクです。営業時間・料金・開催日は古くなるため掲載していません。公式情報で確認してください。文化庁公式CSVは全19分類を取得済みです。取得範囲・未確認の範囲はデータソースページに明記しています。ブックマークはこのブラウザ内にのみ保存されます。'));
     apply();
   }).catch(() => {
     status.textContent = '実データの読み込みに失敗しました（未取得）。時間をおいて再読み込みしてください。';
@@ -414,9 +463,9 @@ function renderCategories(): void {
     const counts = new Map<number, number>();
     for (const rec of records) counts.set(rec[1], (counts.get(rec[1]) ?? 0) + 1);
     const grid = el('div', 'card-grid');
-    meta.categories.forEach((name, i) => {
-      const count = counts.get(i) ?? 0;
-      if (!count) return;
+    const ordered = meta.categories.map((name, i) => ({ name, i, count: counts.get(i) ?? 0 }))
+      .filter((x) => x.count > 0).sort((a, b) => b.count - a.count);
+    ordered.forEach(({ name, count }, rank) => {
       const card = el('article', 'card');
       const link = el('a', 'button secondary', 'この分類を検索');
       link.href = `#/search?cat=${encodeURIComponent(name)}`;
@@ -424,7 +473,7 @@ function renderCategories(): void {
       official.href = BUNKA_TAIKEI; official.target = '_blank'; official.rel = 'noopener noreferrer';
       card.append(
         el('h3', '', name),
-        el('p', '', `実データ ${count.toLocaleString('ja-JP')}件`),
+        el('p', '', `実データ ${count.toLocaleString('ja-JP')}件（全${meta.total.toLocaleString('ja-JP')}件の${(count / meta.total * 100).toFixed(1)}%・件数順${rank + 1}位）`),
         el('p', '', `概要：${categoryGuide(name)}`),
         el('p', 'meta', '出典：文化庁「文化財保護の体系」ほか各出典（実データの出典は検索結果に表示）／確認日：2026-12-20／確認状態：公式情報で確認'),
         link, official,
@@ -481,7 +530,7 @@ function renderBookmarks(): void {
 
 function renderRegions(): void {
   const page = el('section', '');
-  page.append(el('h1', '', '地域別文化情報（実データ件数）'), notice(), attribution());
+  page.append(el('h1', '', '地域別文化情報（実データ件数順ランキング）'), notice(), attribution());
   const search = el('input', 'input');
   search.placeholder = '都道府県名で検索';
   search.setAttribute('aria-label', '都道府県名で検索');
@@ -496,14 +545,17 @@ function renderRegions(): void {
       if (rec[2] >= 0 && rec[2] < 47) counts[rec[2]] = (counts[rec[2]] ?? 0) + 1;
       else unknown += 1;
     }
+    const total = records.length;
+    const ranked = PREFECTURES.map((pref, i) => ({ pref, count: counts[i] ?? 0 }))
+      .sort((a, b) => b.count - a.count);
     const draw = () => {
       list.replaceChildren();
-      PREFECTURES.forEach((pref, i) => {
+      ranked.forEach(({ pref, count }, rank) => {
         if (!pref.includes(search.value.trim())) return;
         const card = el('article', 'card');
         const link = el('a', 'button secondary', 'この都道府県を検索');
         link.href = `#/search?pref=${encodeURIComponent(pref)}`;
-        card.append(el('h3', '', pref), el('p', '', `実データ ${(counts[i] ?? 0).toLocaleString('ja-JP')}件`), link);
+        card.append(el('h3', '', `${rank + 1}位 ${pref}`), el('p', '', `実データ ${count.toLocaleString('ja-JP')}件（全体の${(count / total * 100).toFixed(1)}%）`), link);
         list.append(card);
       });
       if (!list.children.length) list.append(el('p', '', '該当する都道府県がありません。'));
@@ -520,12 +572,12 @@ function renderSources(): void {
   const detail = el('div', 'card');
   detail.append(
     el('h3', '', `取得済み実データ（取得日：${DATA_DATE}）`),
-    el('p', '', '文化庁 国指定文化財等データベース 公式CSV出力：2,008件。取得した14分類は、世界遺産、重要伝統的建造物群保存地区、重要有形民俗文化財、登録有形民俗文化財、重要無形民俗文化財、登録無形民俗文化財、記録作成等の措置を講ずべき無形の民俗文化財、重要無形文化財、登録無形文化財、記録作成等の措置を講ずべき無形文化財、選定保存技術、登録記念物、重要文化的景観、登録美術品です。名称・分類・種別・時代・指定年月日・都道府県・所在地（市区町村程度まで）・保管施設・公式詳細ページへのリンクのみを掲載し、所有者名・管理者名・座標・画像は掲載していません。利用条件：文字情報は出典を記載の上、自由に利用可（同データベース利用規約）。'),
-    el('p', '', 'Wikidata（CC0）：5,988件。日本国内で文化財指定等（heritage designation）を持つ項目の名称・指定区分・種別・所在地・成立年・公式サイト等を取得しました。国宝・重要文化財・史跡・名勝・天然記念物・登録有形文化財・世界遺産構成資産などを含みます。座標は都道府県判定にのみ使い、掲載していません。'),
+    el('p', '', '文化庁 国指定文化財等データベース 公式CSV出力：36,039件。取得した全19分類は、国宝・重要文化財（建造物）、国宝・重要文化財（美術工芸品）、登録有形文化財（建造物）、登録有形文化財（美術工芸品）、史跡名勝天然記念物、世界遺産、重要伝統的建造物群保存地区、重要有形民俗文化財、登録有形民俗文化財、重要無形民俗文化財、登録無形民俗文化財、記録作成等の措置を講ずべき無形の民俗文化財、重要無形文化財、登録無形文化財、記録作成等の措置を講ずべき無形文化財、選定保存技術、登録記念物、重要文化的景観、登録美術品です。名称・分類・種別・時代・指定年月日・都道府県・所在地（市区町村程度まで）・保管施設・公式詳細ページへのリンクのみを掲載し、所有者名・管理者名・座標・画像は掲載していません。利用条件：文字情報は出典を記載の上、自由に利用可（同データベース利用規約）。'),
+    el('p', '', 'Wikidata（CC0）：7,307件。日本国内で文化財指定等（heritage designation）を持つ項目に加え、図書館813件・劇場・ホール506件の名称・所在地・公式サイト等を取得しました。国宝・重要文化財・史跡・名勝・天然記念物・登録有形文化財・世界遺産構成資産などを含みます。座標は都道府県判定にのみ使い、掲載していません。'),
     el('p', '', 'OpenStreetMap（© OpenStreetMap contributors、ODbL）：7,112件。全国の博物館・資料館・美術館・ギャラリー（tourism=museum / gallery、名称あり）の名称・分野・運営者・市区町村・公式サイト等を取得しました。元データの時刻は2026-12-20T07:32:43Zです。都道府県判定にNatural Earth（パブリックドメイン）の境界データを使い、座標は掲載していません。'),
     el('h3', '', '未取得・未確認の範囲'),
-    el('p', '', '文化庁公式CSVのうち、国宝・重要文化財（建造物）、国宝・重要文化財（美術工芸品）、登録有形文化財（建造物）、登録有形文化財（美術工芸品）、史跡名勝天然記念物は、公式CSV出力の2,000件上限等により全件を未取得です。これらはWikidata側の指定区分データで一部を補っていますが、公式全件ではありません。公式情報は文化庁データベースで確認してください。'),
-    el('p', '', '都道府県が判定できない910件は「未確認」と表示しています。営業時間・料金・開催日・中止情報は古くなるため掲載せず、公式発表で確認する形にしています。利用条件が確認できないデータは取り込まず、公式リンクに留めています。'),
+    el('p', '', '文化庁公式CSVは、2,000件上限を避けるため都道府県別（東京・京都の美術工芸品は指定区分・時代別）に分割して全19分類を取得しました。公式データベース自体が整備中のため、実際の指定・登録件数と表示件数が異なる場合があります（文化庁の案内による）。最新情報は文化庁データベースで確認してください。'),
+    el('p', '', '都道府県が判定できない1,369件は「未確認」と表示しています。営業時間・料金・開催日・中止情報は古くなるため掲載せず、公式発表で確認する形にしています。利用条件が確認できないデータは取り込まず、公式リンクに留めています。'),
   );
   page.append(detail, sourceCards());
   root.replaceChildren(page);
