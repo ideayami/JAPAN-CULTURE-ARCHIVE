@@ -57,3 +57,14 @@ test('祭り・まつり404件と出典付きCSV保存がある', () => {
   assert.match(main, /絞り込み結果をCSVで保存（出典付き）/);
   assert.match(main, /開催日・中止情報・座標・画像は掲載していません/);
 });
+
+test('学習・権利ガイドと検索内訳・リンク絞り込み・ブックマーク書き出しがある', () => {
+  assert.match(main, /学習・権利ガイド（事実・推定・伝承・学説の見分け方）/);
+  assert.match(main, /AI生成の文章・画像は歴史資料そのものではなく/);
+  assert.match(main, /資料を使う前の権利確認/);
+  assert.match(main, /公式リンクがあるものだけ表示/);
+  assert.match(main, /絞り込み結果の内訳（出典別）/);
+  assert.match(main, /文化資源そのものの多寡や重要度の順位ではありません/);
+  assert.match(main, /ブックマークをCSVで保存/);
+  assert.match(main, /ブックマークをすべて削除/);
+});

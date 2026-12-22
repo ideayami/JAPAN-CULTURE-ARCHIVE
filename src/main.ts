@@ -123,6 +123,7 @@ app.innerHTML = `
         <a href="#/categories">文化分類</a>
         <a href="#/bookmarks">ブックマーク</a>
         <a href="#/regions">地域別</a>
+        <a href="#/learn">学習・権利ガイド</a>
         <a href="#/sources">データソース</a>
         <a href="#/about">運用方針</a>
       </nav>
@@ -219,6 +220,7 @@ function renderHome(): void {
     ['文化分類一覧', '実データの分類別件数（国宝、史跡、博物館・資料館など）', '#/categories'],
     ['ブックマーク', '気になる文化資源を保存（このブラウザ内）', '#/bookmarks'],
     ['地域別文化情報', '47都道府県別の実データ件数', '#/regions'],
+    ['学習・権利ガイド', '事実・推定・伝承・学説の見分け方と、資料利用・現地見学の確認手順', '#/learn'],
     ['データソース', '出典・利用条件・取得日・未取得の範囲', '#/sources'],
     ['運用方針', '権利管理と無料運用', '#/about'],
   ];
@@ -312,9 +314,15 @@ function renderSearch(): void {
     }
     const csvBtn = el('button', 'button secondary', '絞り込み結果をCSVで保存（出典付き）');
     csvBtn.type = 'button';
-    filters.append(search, sourceSelect, categorySelect, prefSelect, sortSelect, csvBtn);
+    const linkOnlyWrap = el('label', 'meta');
+    const linkOnly = el('input');
+    linkOnly.type = 'checkbox';
+    linkOnly.setAttribute('aria-label', '公式リンクがあるものだけ表示');
+    linkOnlyWrap.append(linkOnly, document.createTextNode(' 公式リンクがあるものだけ表示'));
+    filters.append(search, sourceSelect, categorySelect, prefSelect, sortSelect, csvBtn, linkOnlyWrap);
 
     const resultInfo = el('p', 'meta', '');
+    const resultSummary = el('p', 'meta', '');
     const tableWrap = el('div', 'table-wrap');
     const table = el('table', 'data-table');
     const thead = el('thead');
@@ -344,6 +352,22 @@ function renderSearch(): void {
       if (pageNo >= totalPages) pageNo = totalPages - 1;
       if (pageNo < 0) pageNo = 0;
       resultInfo.textContent = `該当 ${filtered.length.toLocaleString('ja-JP')}件（全${meta.total.toLocaleString('ja-JP')}件中）／取得日 ${meta.generated}`;
+      {
+        const bySource = new Map<string, number>();
+        const byPref = new Map<string, number>();
+        for (const rec of filtered) {
+          const srcName = meta.sources[rec[6]] ?? '未確認';
+          bySource.set(srcName, (bySource.get(srcName) ?? 0) + 1);
+          const prefName = rec[2] >= 0 ? (PREFECTURES[rec[2]] ?? '未確認') : '未確認';
+          byPref.set(prefName, (byPref.get(prefName) ?? 0) + 1);
+        }
+        const topPref = [...byPref.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5)
+          .map(([name, count]) => `${name} ${count.toLocaleString('ja-JP')}件`).join('、');
+        const srcText = [...bySource.entries()].map(([name, count]) => `${name} ${count.toLocaleString('ja-JP')}件`).join('、');
+        resultSummary.textContent = filtered.length
+          ? `絞り込み結果の内訳（出典別）：${srcText || '未確認'}／都道府県上位：${topPref || '未確認'}。件数はこのサイトの収録範囲であり、文化資源そのものの多寡や重要度の順位ではありません。`
+          : '';
+      }
       tbody.replaceChildren();
       const start = pageNo * PAGE_SIZE;
       for (const rec of filtered.slice(start, start + PAGE_SIZE)) {
@@ -405,6 +429,7 @@ function renderSearch(): void {
         if (src !== '' && rec[6] !== Number(src)) return false;
         if (cat !== '' && rec[1] !== Number(cat)) return false;
         if (pref !== '' && rec[2] !== Number(pref)) return false;
+        if (linkOnly.checked && !rec[5]) return false;
         if (q) {
           const haystack = `${rec[0]} ${meta.categories[rec[1]] ?? ''} ${rec[2] >= 0 ? PREFECTURES[rec[2]] ?? '' : ''} ${rec[3]} ${rec[4]}`.toLowerCase();
           if (!q.split(/\s+/).every((word) => haystack.includes(word))) return false;
@@ -438,11 +463,12 @@ function renderSearch(): void {
     categorySelect.addEventListener('change', apply);
     prefSelect.addEventListener('change', apply);
     sortSelect.addEventListener('change', apply);
+    linkOnly.addEventListener('change', apply);
     prev.addEventListener('click', () => { pageNo -= 1; draw(); });
     next.addEventListener('click', () => { pageNo += 1; draw(); });
 
     status.remove();
-    page.append(filters, resultInfo, tableWrap, pager,
+    page.append(filters, resultInfo, resultSummary, tableWrap, pager,
       el('p', 'meta', '名称のリンクは公式詳細ページ・公式サイト等への外部リンクです。営業時間・料金・開催日は古くなるため掲載していません。公式情報で確認してください。文化庁公式CSVは全19分類を取得済みです。取得範囲・未確認の範囲はデータソースページに明記しています。ブックマークはこのブラウザ内にのみ保存されます。'));
     apply();
   }).catch(() => {
@@ -527,6 +553,31 @@ function renderBookmarks(): void {
     }
   };
   draw();
+  const tools = el('div', 'row');
+  const exportBtn = el('button', 'button secondary', 'ブックマークをCSVで保存');
+  exportBtn.type = 'button';
+  exportBtn.addEventListener('click', () => {
+    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const lines = [['名称', '分類', 'メモ・公式URL'].join(',')];
+    for (const item of items) lines.push([item.title, item.category, item.note].map(esc).join(','));
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'japan-culture-archive-bookmarks.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+  const clearBtn = el('button', 'button secondary', 'ブックマークをすべて削除');
+  clearBtn.type = 'button';
+  clearBtn.addEventListener('click', () => {
+    if (!items.length) return;
+    if (!window.confirm('ブックマークをすべて削除しますか？この操作は取り消せません。')) return;
+    items = [];
+    localStorage.setItem(key, JSON.stringify(items));
+    draw();
+  });
+  tools.append(exportBtn, clearBtn);
   const form = el('form', 'form');
   const title = el('input', 'input'); title.required = true; title.placeholder = '文化資源の名称';
   const category = el('select', 'input');
@@ -541,7 +592,7 @@ function renderBookmarks(): void {
     draw();
     form.reset();
   });
-  page.append(card, form);
+  page.append(card, tools, form);
   root.replaceChildren(page);
 }
 
@@ -583,6 +634,30 @@ function renderRegions(): void {
   }).catch(() => { status.textContent = '実データの読み込みに失敗しました（未取得）。'; });
 }
 
+
+function renderLearn(): void {
+  const page = el('section', '');
+  page.append(el('h1', '', '学習・権利ガイド（事実・推定・伝承・学説の見分け方）'), notice(),
+    el('p', 'meta', 'このページは学習のための一般的な確認手順です。個別の文化財・資料の内容や利用条件は、必ず出典の公式ページで確認してください。AI生成の文章・画像は歴史資料そのものではなく、出典で裏付けが取れる範囲だけを事実として扱います。'));
+  const grid = el('div', 'card-grid');
+  const cards: Array<[string, string]> = [
+    ['事実として扱えるもの', '公式データベースの指定区分・名称・所在地（市区町村程度）など、出典と確認日を示せる情報です。本サイトの検索結果は出典ごとに区別して表示し、名称リンク先の公式詳細ページで裏付けを確認できます。'],
+    ['推定・学説として扱うもの', '年代や作者の比定、復元案など、研究者の見解が分かれる内容です。「〜と考えられている」「〜説がある」と区別し、確定した事実のように書かないでください。'],
+    ['伝承として扱うもの', '地域に語り継がれる由来・物語です。文化的価値はありますが、史料で確認できる事実とは分けて「伝承では」と明記してください。'],
+    ['未確認として残すもの', '都道府県・開催日・料金・営業時間など、公式情報で確認できない項目は推測で埋めず「未確認」と表示し、主催者・施設・自治体の公式発表で確認してください。'],
+    ['資料を使う前の権利確認', '①出典と権利者を確認する ②利用条件（転載・商用利用・改変の可否）を確認する ③許諾がない本文・画像は転載せず説明情報と公式リンクに留める ④出典・確認日を明記する。公開されている資料でも自由に転載できるとは限りません。'],
+    ['現地見学の配慮', '脆弱な文化財や希少な動植物の詳細な位置を広めないでください。立入禁止区域・撮影禁止表示・宗教的儀礼の非公開範囲を守り、所有者・管理者の案内に従ってください。'],
+  ];
+  for (const [title, text] of cards) {
+    const card = el('article', 'card');
+    card.append(el('h3', '', title), el('p', '', text));
+    grid.append(card);
+  }
+  page.append(grid, el('h2', '', '公式の確認先'), sourceCards(),
+    el('p', 'meta', '学習メモはブックマークページに保存できます（このブラウザ内のみ）。著作権のある資料本文や個人情報は登録しないでください。'));
+  root.replaceChildren(page);
+}
+
 function renderSources(): void {
   const page = el('section', '');
   page.append(el('h1', '', 'データソース・更新状況'), notice(), attribution());
@@ -617,6 +692,7 @@ function route(): void {
   else if (hash.startsWith('#/categories')) renderCategories();
   else if (hash.startsWith('#/bookmarks')) renderBookmarks();
   else if (hash.startsWith('#/regions')) renderRegions();
+  else if (hash.startsWith('#/learn')) renderLearn();
   else if (hash.startsWith('#/sources')) renderSources();
   else if (hash.startsWith('#/about')) renderAbout();
   else renderHome();
